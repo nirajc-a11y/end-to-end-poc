@@ -4,7 +4,7 @@ try:
 except ModuleNotFoundError:  # Python 3.13+
     import audioop_lts as audioop  # type: ignore[no-redef]
 import logging
-from typing import Optional
+from typing import Optional, Callable, Awaitable
 
 from livekit import rtc
 from config import settings
@@ -36,6 +36,7 @@ class MediaBridge:
         self._ratecv_state_down = None  # state for 16k→8k conversion
         self._plivo_send_queue: asyncio.Queue[bytes] = asyncio.Queue(maxsize=100)
         self._running = False
+        self.on_audio_captured: Optional[Callable[[bytes], Awaitable[None]]] = None
 
     async def connect(self) -> None:
         """Connect bot participant to LiveKit room."""
@@ -94,6 +95,8 @@ class MediaBridge:
         if not self._audio_source:
             return
         pcm_16k = self.plivo_to_livekit(mulaw_bytes)
+        if self.on_audio_captured:
+            await self.on_audio_captured(pcm_16k)
         num_samples = len(pcm_16k) // (SAMPLE_WIDTH * CHANNELS)
         frame = rtc.AudioFrame(
             data=pcm_16k,
