@@ -29,3 +29,11 @@ def test_call_from_redis_dict(sample_call_data):
     assert restored.call_id == call.call_id
     assert restored.status == call.status
     assert restored.tenant_id == call.tenant_id
+
+
+def test_call_roundtrip_preserves_timestamps(sample_call_data):
+    call = Call(**sample_call_data)
+    d = call.to_redis_dict()
+    restored = Call.from_redis_dict(d)
+    assert restored.created_at == call.created_at
+    assert restored.updated_at == call.updated_at

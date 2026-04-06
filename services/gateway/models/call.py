@@ -39,7 +39,8 @@ class Call:
             "status": self.status.value,
             "livekit_room": self.livekit_room or "",
             "agent_id": self.agent_id or "",
-            "updated_at": datetime.now(timezone.utc).isoformat(),
+            "created_at": self.created_at.isoformat(),
+            "updated_at": self.updated_at.isoformat(),
         }
 
     @classmethod
@@ -52,4 +53,6 @@ class Call:
             status=CallStatus(d["status"]),
             livekit_room=d.get("livekit_room") or None,
             agent_id=d.get("agent_id") or None,
+            created_at=datetime.fromisoformat(d["created_at"]),
+            updated_at=datetime.fromisoformat(d["updated_at"]),
         )
