@@ -25,7 +25,7 @@ class SentenceBuffer:
             return sentence
 
         if stripped.endswith(","):
-            word_count = len(self._buffer.split())
+            word_count = len(stripped.split())
             if word_count >= MIN_WORDS_FOR_COMMA_BREAK:
                 sentence = self._buffer
                 self._buffer = ""
@@ -38,7 +38,6 @@ class SentenceBuffer:
             remaining = self._buffer
             self._buffer = ""
             return remaining
-        self._buffer = ""
         return None
 
 
