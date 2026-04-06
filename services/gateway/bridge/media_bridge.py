@@ -1,5 +1,8 @@
 import asyncio
-import audioop
+try:
+    import audioop
+except ModuleNotFoundError:  # Python 3.13+
+    import audioop_lts as audioop  # type: ignore[no-redef]
 import logging
 from typing import Optional
 

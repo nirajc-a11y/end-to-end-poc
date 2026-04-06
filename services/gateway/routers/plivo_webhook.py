@@ -25,16 +25,17 @@ async def get_tenant_id_for_number(phone_to: str) -> str | None:
 async def provision_livekit_room(tenant_id: str, call_id: str) -> str:
     from livekit.api import LiveKitAPI, CreateRoomRequest
     room_name = f"{tenant_id}:{call_id}"
+    api = LiveKitAPI(
+        url=settings.livekit_url,
+        api_key=settings.livekit_api_key,
+        api_secret=settings.livekit_api_secret,
+    )
     try:
-        api = LiveKitAPI(
-            url=settings.livekit_url,
-            api_key=settings.livekit_api_key,
-            api_secret=settings.livekit_api_secret,
-        )
         await api.room.create_room(CreateRoomRequest(name=room_name, empty_timeout=300))
-        await api.aclose()
     except Exception as e:
         raise RuntimeError(f"LiveKit room creation failed: {e}") from e
+    finally:
+        await api.aclose()
     return room_name
 
 

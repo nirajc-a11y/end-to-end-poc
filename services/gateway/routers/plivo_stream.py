@@ -25,15 +25,18 @@ async def plivo_stream(websocket: WebSocket, call_id: str):
         await bridge.connect()
         await redis.hset(f"call:{call_id}", mapping={"status": "bridged"})
 
-        await asyncio.gather(
-            _receive_from_plivo(websocket, bridge, call_id),
-            _send_to_plivo(websocket, bridge, call_id),
-        )
+        try:
+            async with asyncio.TaskGroup() as tg:
+                tg.create_task(_receive_from_plivo(websocket, bridge, call_id))
+                tg.create_task(_send_to_plivo(websocket, bridge, call_id))
+        except* WebSocketDisconnect:
+            pass
+        except* Exception as eg:
+            for exc in eg.exceptions:
+                logger.error(f"[{call_id}] Bridge task error: {exc}")
 
-    except WebSocketDisconnect:
-        logger.info(f"[{call_id}] Plivo WS disconnected")
     except Exception as e:
-        logger.error(f"[{call_id}] Bridge error: {e}")
+        logger.error(f"[{call_id}] Bridge setup error: {e}")
     finally:
         await bridge.disconnect()
         await redis.hset(f"call:{call_id}", mapping={"status": "ended"})
