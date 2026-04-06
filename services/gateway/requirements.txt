@@ -6,3 +6,4 @@ asyncpg==0.29.0
 redis[asyncio]==5.0.8
 python-dotenv==1.0.1
 pydantic-settings==2.4.0
+audioop-lts>=0.2.1

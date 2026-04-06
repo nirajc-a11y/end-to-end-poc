@@ -41,16 +41,20 @@ async def plivo_stream(websocket: WebSocket, call_id: str):
 
 
 async def _receive_from_plivo(websocket: WebSocket, bridge: MediaBridge, call_id: str):
-    """Receive audio from Plivo WS and push to LiveKit."""
-    async for message in websocket.iter_bytes():
-        if isinstance(message, str):
+    """Receive audio and control messages from Plivo WS and push audio to LiveKit."""
+    while True:
+        message = await websocket.receive()
+        if message["type"] == "websocket.disconnect":
+            bridge._running = False
+            raise WebSocketDisconnect()
+        if "text" in message:
             try:
-                msg = json.loads(message)
+                msg = json.loads(message["text"])
                 logger.debug(f"[{call_id}] Plivo control: {msg.get('event')}")
             except Exception:
                 pass
-            continue
-        await bridge.push_plivo_audio(message)
+        elif "bytes" in message and message["bytes"]:
+            await bridge.push_plivo_audio(message["bytes"])
 
 
 async def _send_to_plivo(websocket: WebSocket, bridge: MediaBridge, call_id: str):
