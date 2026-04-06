@@ -7,6 +7,7 @@ from routers.health import router as health_router
 from routers.plivo_webhook import router as plivo_webhook_router
 from routers.plivo_stream import router as plivo_stream_router
 from routers.calls import router as calls_router
+from routers.ai_control import router as ai_control_router
 
 
 @asynccontextmanager
@@ -23,3 +24,4 @@ app.include_router(health_router)
 app.include_router(plivo_webhook_router)
 app.include_router(plivo_stream_router)
 app.include_router(calls_router)
+app.include_router(ai_control_router)

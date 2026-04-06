@@ -1,0 +1,65 @@
+import asyncio
+import json
+import logging
+from fastapi import APIRouter, HTTPException
+from fastapi.responses import StreamingResponse
+
+from ai.pipeline import AIPipeline
+from routers.plivo_stream import get_bridge
+
+logger = logging.getLogger(__name__)
+router = APIRouter()
+
+# Registry: call_id → active AIPipeline
+_active_pipelines: dict[str, AIPipeline] = {}
+
+
+@router.post("/calls/{call_id}/ai/start")
+async def start_ai(call_id: str):
+    bridge = get_bridge(call_id)
+    if not bridge:
+        raise HTTPException(status_code=404, detail="No active call bridge found")
+
+    if call_id in _active_pipelines:
+        return {"status": "already_running", "call_id": call_id}
+
+    pipeline = AIPipeline(call_id=call_id, bridge=bridge)
+    _active_pipelines[call_id] = pipeline
+    await pipeline.start()
+    return {"status": "started", "call_id": call_id}
+
+
+@router.post("/calls/{call_id}/ai/stop")
+async def stop_ai(call_id: str):
+    pipeline = _active_pipelines.get(call_id)
+    if not pipeline:
+        raise HTTPException(status_code=404, detail="No active AI pipeline for this call")
+
+    await pipeline.stop()
+    _active_pipelines.pop(call_id, None)
+    return {"status": "stopped", "call_id": call_id}
+
+
+@router.get("/calls/{call_id}/transcript")
+async def transcript_stream(call_id: str):
+    """SSE stream of live transcript events for a call."""
+    pipeline = _active_pipelines.get(call_id)
+    if not pipeline:
+        raise HTTPException(status_code=404, detail="No active AI pipeline")
+
+    queue = pipeline.subscribe_transcript()
+
+    async def event_generator():
+        try:
+            while True:
+                try:
+                    event = await asyncio.wait_for(queue.get(), timeout=30.0)
+                    yield f"data: {json.dumps(event)}\n\n"
+                except asyncio.TimeoutError:
+                    yield ": keepalive\n\n"
+        except asyncio.CancelledError:
+            pass
+        finally:
+            pipeline.unsubscribe_transcript(queue)
+
+    return StreamingResponse(event_generator(), media_type="text/event-stream")

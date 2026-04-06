@@ -9,6 +9,13 @@ from cache import get_redis
 logger = logging.getLogger(__name__)
 router = APIRouter()
 
+# Registry: call_id → active MediaBridge
+_active_bridges: dict[str, "MediaBridge"] = {}
+
+
+def get_bridge(call_id: str) -> "MediaBridge | None":
+    return _active_bridges.get(call_id)
+
 
 @router.websocket("/plivo/stream/{call_id}")
 async def plivo_stream(websocket: WebSocket, call_id: str):
@@ -20,6 +27,7 @@ async def plivo_stream(websocket: WebSocket, call_id: str):
     room_name = call_data.get("livekit_room") or f"unknown:{call_id}"
 
     bridge = MediaBridge(call_id=call_id, room_name=room_name)
+    _active_bridges[call_id] = bridge
 
     try:
         await bridge.connect()
@@ -39,6 +47,7 @@ async def plivo_stream(websocket: WebSocket, call_id: str):
         logger.error(f"[{call_id}] Bridge setup error: {e}")
     finally:
         await bridge.disconnect()
+        _active_bridges.pop(call_id, None)
         await redis.hset(f"call:{call_id}", mapping={"status": "ended"})
         logger.info(f"[{call_id}] Bridge cleaned up")
 
