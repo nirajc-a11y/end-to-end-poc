@@ -113,6 +113,14 @@ class MediaBridge:
         except asyncio.QueueFull:
             pass  # Drop frame if queue is full (backpressure)
 
+    def clear_audio_queue(self) -> None:
+        """Flush all queued Plivo audio (called on interrupt to stop TTS playback)."""
+        while not self._plivo_send_queue.empty():
+            try:
+                self._plivo_send_queue.get_nowait()
+            except asyncio.QueueEmpty:
+                break
+
     async def get_plivo_audio(self) -> Optional[bytes]:
         """Get next audio chunk destined for Plivo. Returns None if queue empty."""
         try:

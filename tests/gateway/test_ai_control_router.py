@@ -29,9 +29,12 @@ async def test_start_ai_returns_200_with_active_bridge():
     mock_bridge = MagicMock()
     mock_pipeline = MagicMock()
     mock_pipeline.start = AsyncMock()
+    mock_cc = MagicMock()
+    mock_cc.start_ai = AsyncMock()
 
     with patch("routers.ai_control.get_bridge", return_value=mock_bridge), \
-         patch("routers.ai_control.AIPipeline", return_value=mock_pipeline):
+         patch("routers.ai_control.AIPipeline", return_value=mock_pipeline), \
+         patch("routers.ai_control.call_control", mock_cc):
         app = make_test_app()
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
             response = await client.post("/calls/call-123/ai/start")
@@ -54,8 +57,11 @@ async def test_stop_ai_returns_404_if_no_pipeline():
 async def test_stop_ai_returns_200_and_stops_pipeline():
     mock_pipeline = MagicMock()
     mock_pipeline.stop = AsyncMock()
+    mock_cc = MagicMock()
+    mock_cc.stop_ai = AsyncMock()
 
-    with patch.dict("routers.ai_control._active_pipelines", {"call-123": mock_pipeline}):
+    with patch.dict("routers.ai_control._active_pipelines", {"call-123": mock_pipeline}), \
+         patch("routers.ai_control.call_control", mock_cc):
         app = make_test_app()
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
             response = await client.post("/calls/call-123/ai/stop")

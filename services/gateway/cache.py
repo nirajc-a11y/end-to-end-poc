@@ -16,3 +16,7 @@ async def close_redis() -> None:
     if _client:
         await _client.aclose()
         _client = None
+
+
+def get_redis_url() -> str:
+    return settings.redis_url

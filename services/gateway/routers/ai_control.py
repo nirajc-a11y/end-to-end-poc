@@ -5,6 +5,7 @@ from fastapi import APIRouter, HTTPException
 from fastapi.responses import StreamingResponse
 
 from ai.pipeline import AIPipeline
+from call_control import call_control
 from routers.plivo_stream import get_bridge
 
 logger = logging.getLogger(__name__)
@@ -12,6 +13,13 @@ router = APIRouter()
 
 # Registry: call_id → active AIPipeline
 _active_pipelines: dict[str, AIPipeline] = {}
+
+
+async def detach_pipeline(call_id: str) -> None:
+    """Stop and discard pipeline without changing call state (used by agent handoff)."""
+    pipeline = _active_pipelines.pop(call_id, None)
+    if pipeline:
+        await pipeline.stop()
 
 
 @router.post("/calls/{call_id}/ai/start")
@@ -24,8 +32,15 @@ async def start_ai(call_id: str):
         return {"status": "already_running", "call_id": call_id}
 
     pipeline = AIPipeline(call_id=call_id, bridge=bridge)
+    try:
+        await pipeline.start()
+    except Exception:
+        logger.exception(f"[{call_id}] Failed to start AI pipeline")
+        raise HTTPException(status_code=500, detail="Failed to start AI pipeline")
     _active_pipelines[call_id] = pipeline
-    await pipeline.start()
+    await call_control.start_ai(call_id)
+    from events import publish_event, EventType
+    await publish_event(call_id, EventType.STATE_CHANGE, {"status": "ai_active"})
     return {"status": "started", "call_id": call_id}
 
 
@@ -37,6 +52,9 @@ async def stop_ai(call_id: str):
 
     await pipeline.stop()
     _active_pipelines.pop(call_id, None)
+    await call_control.stop_ai(call_id)
+    from events import publish_event, EventType
+    await publish_event(call_id, EventType.STATE_CHANGE, {"status": "bridged"})
     return {"status": "stopped", "call_id": call_id}
 
 

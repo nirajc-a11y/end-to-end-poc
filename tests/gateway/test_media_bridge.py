@@ -55,3 +55,18 @@ def test_audio_queue_drop_when_full():
 
     # Queue should still have exactly 100 items
     assert bridge._plivo_send_queue.qsize() == 100
+
+
+def test_clear_audio_queue_empties_queue():
+    import sys, os
+    sys.path.insert(0, os.path.join(os.path.dirname(__file__), "../../services/gateway"))
+    from bridge.media_bridge import MediaBridge
+
+    bridge = MediaBridge(call_id="test", room_name="room")
+    bridge.queue_plivo_audio(b"chunk1")
+    bridge.queue_plivo_audio(b"chunk2")
+    assert bridge._plivo_send_queue.qsize() == 2
+
+    bridge.clear_audio_queue()
+
+    assert bridge._plivo_send_queue.empty()

@@ -4,7 +4,7 @@ import logging
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
 from bridge.media_bridge import MediaBridge
-from cache import get_redis
+from call_control import call_control
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -22,16 +22,15 @@ async def plivo_stream(websocket: WebSocket, call_id: str):
     await websocket.accept()
     logger.info(f"[{call_id}] Plivo WS connected")
 
-    redis = get_redis()
-    call_data = await redis.hgetall(f"call:{call_id}")
-    room_name = call_data.get("livekit_room") or f"unknown:{call_id}"
+    call = await call_control.get_call(call_id)
+    room_name = call.livekit_room if call else f"unknown:{call_id}"
 
     bridge = MediaBridge(call_id=call_id, room_name=room_name)
     _active_bridges[call_id] = bridge
 
     try:
         await bridge.connect()
-        await redis.hset(f"call:{call_id}", mapping={"status": "bridged"})
+        await call_control.bridge(call_id)
 
         try:
             async with asyncio.TaskGroup() as tg:
@@ -47,8 +46,9 @@ async def plivo_stream(websocket: WebSocket, call_id: str):
         logger.error(f"[{call_id}] Bridge setup error: {e}")
     finally:
         await bridge.disconnect()
-        _active_bridges.pop(call_id, None)
-        await redis.hset(f"call:{call_id}", mapping={"status": "ended"})
+        if _active_bridges.get(call_id) is bridge:
+            _active_bridges.pop(call_id, None)
+        await call_control.end(call_id)
         logger.info(f"[{call_id}] Bridge cleaned up")
 
 
@@ -70,10 +70,10 @@ async def _receive_from_plivo(websocket: WebSocket, bridge: MediaBridge, call_id
 
 
 async def _send_to_plivo(websocket: WebSocket, bridge: MediaBridge, call_id: str):
-    """Send queued audio (TTS in Phase 2) back to Plivo."""
+    """Send queued audio (TTS) back to Plivo."""
     while bridge._running:
         chunk = await bridge.get_plivo_audio()
         if chunk:
             await websocket.send_bytes(chunk)
         else:
-            await asyncio.sleep(0.01)  # 10ms poll
+            await asyncio.sleep(0.01)

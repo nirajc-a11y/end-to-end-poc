@@ -45,3 +45,51 @@ def test_is_listening():
     mgr.transition(AIState.LISTENING)
     assert mgr.is_listening is True
     assert mgr.is_speaking is False
+
+
+def test_speaking_can_transition_to_interrupted():
+    from ai.state import AIStateManager, AIState
+    mgr = AIStateManager("test")
+    mgr.state = AIState.SPEAKING
+    mgr.transition(AIState.INTERRUPTED)
+    assert mgr.state == AIState.INTERRUPTED
+
+
+def test_interrupted_can_transition_to_listening():
+    from ai.state import AIStateManager, AIState
+    mgr = AIStateManager("test")
+    mgr.state = AIState.INTERRUPTED
+    mgr.transition(AIState.LISTENING)
+    assert mgr.state == AIState.LISTENING
+
+
+def test_interrupted_can_transition_to_idle():
+    from ai.state import AIStateManager, AIState
+    mgr = AIStateManager("test")
+    mgr.state = AIState.INTERRUPTED
+    mgr.transition(AIState.IDLE)
+    assert mgr.state == AIState.IDLE
+
+
+def test_listening_cannot_transition_to_interrupted():
+    from ai.state import AIStateManager, AIState
+    mgr = AIStateManager("test")
+    mgr.state = AIState.LISTENING
+    result = mgr.try_transition(AIState.INTERRUPTED)
+    assert result is False
+
+
+def test_is_speaking_false_when_interrupted():
+    from ai.state import AIStateManager, AIState
+    mgr = AIStateManager("test")
+    mgr.state = AIState.INTERRUPTED
+    assert mgr.is_speaking is False
+
+
+def test_is_interrupted_property():
+    from ai.state import AIStateManager, AIState
+    mgr = AIStateManager("test")
+    mgr.state = AIState.INTERRUPTED
+    assert mgr.is_interrupted is True
+    mgr.state = AIState.LISTENING
+    assert mgr.is_interrupted is False
