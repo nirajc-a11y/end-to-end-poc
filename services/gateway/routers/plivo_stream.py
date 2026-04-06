@@ -1,0 +1,63 @@
+import asyncio
+import json
+import logging
+from fastapi import APIRouter, WebSocket, WebSocketDisconnect
+
+from bridge.media_bridge import MediaBridge
+from cache import get_redis
+
+logger = logging.getLogger(__name__)
+router = APIRouter()
+
+
+@router.websocket("/plivo/stream/{call_id}")
+async def plivo_stream(websocket: WebSocket, call_id: str):
+    await websocket.accept()
+    logger.info(f"[{call_id}] Plivo WS connected")
+
+    redis = get_redis()
+    call_data = await redis.hgetall(f"call:{call_id}")
+    room_name = call_data.get("livekit_room") or f"unknown:{call_id}"
+
+    bridge = MediaBridge(call_id=call_id, room_name=room_name)
+
+    try:
+        await bridge.connect()
+        await redis.hset(f"call:{call_id}", mapping={"status": "bridged"})
+
+        await asyncio.gather(
+            _receive_from_plivo(websocket, bridge, call_id),
+            _send_to_plivo(websocket, bridge, call_id),
+        )
+
+    except WebSocketDisconnect:
+        logger.info(f"[{call_id}] Plivo WS disconnected")
+    except Exception as e:
+        logger.error(f"[{call_id}] Bridge error: {e}")
+    finally:
+        await bridge.disconnect()
+        await redis.hset(f"call:{call_id}", mapping={"status": "ended"})
+        logger.info(f"[{call_id}] Bridge cleaned up")
+
+
+async def _receive_from_plivo(websocket: WebSocket, bridge: MediaBridge, call_id: str):
+    """Receive audio from Plivo WS and push to LiveKit."""
+    async for message in websocket.iter_bytes():
+        if isinstance(message, str):
+            try:
+                msg = json.loads(message)
+                logger.debug(f"[{call_id}] Plivo control: {msg.get('event')}")
+            except Exception:
+                pass
+            continue
+        await bridge.push_plivo_audio(message)
+
+
+async def _send_to_plivo(websocket: WebSocket, bridge: MediaBridge, call_id: str):
+    """Send queued audio (TTS in Phase 2) back to Plivo."""
+    while bridge._running:
+        chunk = await bridge.get_plivo_audio()
+        if chunk:
+            await websocket.send_bytes(chunk)
+        else:
+            await asyncio.sleep(0.01)  # 10ms poll
