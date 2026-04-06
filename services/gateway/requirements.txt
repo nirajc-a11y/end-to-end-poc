@@ -7,3 +7,6 @@ redis[asyncio]==5.0.8
 python-dotenv==1.0.1
 pydantic-settings==2.4.0
 audioop-lts>=0.2.1
+deepgram-sdk==3.7.7
+groq==0.13.1
+sse-starlette==2.1.3

@@ -12,6 +12,12 @@ class Settings(BaseSettings):
     database_url: str
     redis_url: str
 
+    deepgram_api_key: str
+    groq_api_key: str
+    ai_system_prompt: str = "You are a helpful AI assistant on a phone call. Be concise — phone callers don't want long answers. Keep responses under 2 sentences unless asked for more detail."
+    groq_model: str = "meta-llama/llama-4-scout-17b-16e-instruct"
+    groq_max_tokens: int = 256
+
     host: str = "0.0.0.0"
     port: int = 8000
     public_url: str = "http://localhost:8000"

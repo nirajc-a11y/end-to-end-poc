@@ -12,6 +12,8 @@ _dummy_env = {
     "DATABASE_URL": "postgresql://test:test@localhost/test",
     "REDIS_URL": "redis://localhost:6379/0",
     "PUBLIC_URL": "https://test.example.com",
+    "DEEPGRAM_API_KEY": "test-deepgram-key",
+    "GROQ_API_KEY": "test-groq-key",
 }
 for _k, _v in _dummy_env.items():
     os.environ.setdefault(_k, _v)
