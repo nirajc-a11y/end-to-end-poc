@@ -2,9 +2,9 @@ services:
   postgres:
     image: postgres:16-alpine
     environment:
-      POSTGRES_USER: angel
-      POSTGRES_PASSWORD: angel
-      POSTGRES_DB: angeltel
+      POSTGRES_USER: ${POSTGRES_USER:-angel}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-angel}
+      POSTGRES_DB: ${POSTGRES_DB:-angeltel}
     volumes:
       - ./infra/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql
       - postgres_data:/var/lib/postgresql/data
@@ -29,6 +29,7 @@ services:
   gateway:
     build: ./services/gateway
     env_file: .env
+    command: ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
     ports:
       - "8000:8000"
     volumes:
@@ -38,6 +39,11 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:8000/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
 
 volumes:
   postgres_data:
