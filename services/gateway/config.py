@@ -1,7 +1,9 @@
-from pydantic_settings import BaseSettings
+from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8")
+
     plivo_auth_id: str
     plivo_auth_token: str
 
@@ -21,10 +23,6 @@ class Settings(BaseSettings):
     host: str = "0.0.0.0"
     port: int = 8000
     public_url: str = "http://localhost:8000"
-
-    class Config:
-        env_file = ".env"
-        env_file_encoding = "utf-8"
 
 
 settings = Settings()
